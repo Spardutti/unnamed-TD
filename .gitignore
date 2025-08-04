@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+**/.bmad-core
+**/.bmad-2d-phaser-game-dev
+.claude
