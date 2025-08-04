@@ -1,34 +1,60 @@
-    import Phaser from 'phaser';
+import { GameEngine } from './core/GameEngine';
+import { DEBUG_CONFIG, GAME_CONFIG } from './shared/constants/GameConstants';
+import type { LogLevel } from './shared/types/SharedTypes';
+import { Logger } from './shared/utils/Logger';
 
-    class MyScene extends Phaser.Scene {
-      constructor() {
-        super('MyScene');
-      }
+/**
+ * Application entry point
+ */
 
-      preload() {
-        // Load assets here
-      }
+// Set up logging
+Logger.setLevel(DEBUG_CONFIG.LOG_LEVEL as LogLevel);
 
-      create() {
-        this.add.text(100, 100, 'Hello Phaser with Vite & TS!', { fontSize: '32px', color: '#ffffff' });
-      }
+// Initialize game engine
+let gameEngine: GameEngine;
 
-      update() {
-        // Game logic updates here
-      }
+function startGame(): void {
+  try {
+    Logger.info('Starting Tower Defense Game...');
+    
+    gameEngine = new GameEngine({
+      width: GAME_CONFIG.WIDTH,
+      height: GAME_CONFIG.HEIGHT,
+      debug: DEBUG_CONFIG.SHOW_DEBUG_INFO
+    });
+
+    Logger.info('Game initialized successfully');
+  } catch (error) {
+    Logger.error('Failed to initialize game:', error);
+  }
+}
+
+// Handle page visibility changes
+document.addEventListener('visibilitychange', () => {
+  if (gameEngine) {
+    if (document.hidden) {
+      Logger.debug('Game paused (tab hidden)');
+      // Pause all active scenes
+      gameEngine.game.scene.getScenes(true).forEach(scene => scene.scene.pause());
+    } else {
+      Logger.debug('Game resumed (tab visible)');
+      // Resume all paused scenes
+      gameEngine.game.scene.getScenes(false).forEach(scene => scene.scene.resume());
     }
+  }
+});
 
-    const config: Phaser.Types.Core.GameConfig = {
-      type: Phaser.AUTO,
-      width: 800,
-      height: 600,
-      scene: MyScene,
-      physics: {
-        default: 'arcade',
-        arcade: {
-          gravity: { y: 200, x: 0 }
-        }
-      }
-    };
+// Handle page unload
+window.addEventListener('beforeunload', () => {
+  if (gameEngine) {
+    Logger.info('Destroying game engine');
+    gameEngine.destroy();
+  }
+});
 
-    new Phaser.Game(config);
+// Start the game when page loads
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', startGame);
+} else {
+  startGame();
+}
