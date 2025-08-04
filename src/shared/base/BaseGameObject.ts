@@ -39,7 +39,7 @@ export abstract class BaseGameObject extends Phaser.GameObjects.Container {
     return `${this.entityType}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   }
 
-  public destroy(fromScene?: boolean): void {
+  public override destroy(fromScene?: boolean): void {
     this.cleanup();
     super.destroy(fromScene);
   }

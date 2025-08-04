@@ -26,7 +26,7 @@ export class SceneManager extends Phaser.Events.EventEmitter {
     const transitionData: SceneTransitionData = {
       from: this.currentScene,
       to: sceneKey,
-      data
+      ...(data !== undefined && { data })
     };
     this.emit('scene-transition', transitionData);
 

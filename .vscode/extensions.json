@@ -1,11 +1,17 @@
 {
   "recommendations": [
     "ms-vscode.vscode-typescript-next",
-    "bradlc.vscode-tailwindcss",
     "esbenp.prettier-vscode",
-    "ms-vscode.vscode-json"
+    "dbaeumer.vscode-eslint",
+    "ms-vscode.vscode-json",
+    "ms-vscode.hexeditor",
+    "redhat.vscode-yaml",
+    "ms-vscode.references-view",
+    "formulahendry.auto-rename-tag",
+    "christian-kohler.path-intellisense"
   ],
   "unwantedRecommendations": [
+    "ms-vscode.vscode-typescript",
     "ms-vscode.vscode-typescript-tslint-plugin"
   ]
 }
