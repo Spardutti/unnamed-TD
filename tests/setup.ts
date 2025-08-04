@@ -1,14 +1,56 @@
 import { vi } from 'vitest';
 
-// Mock Phaser for testing environment
-global.Phaser = {
-  AUTO: 0,
-  Scene: class MockScene {},
-  Game: class MockGame {},
-  Events: {
-    EventEmitter: class MockEventEmitter {}
+// Mock Phaser module entirely
+vi.mock('phaser', () => ({
+  default: {
+    AUTO: 0,
+    Scale: {
+      FIT: 1,
+      CENTER_BOTH: 1
+    },
+    Game: vi.fn().mockImplementation((config) => ({
+      config: {
+        type: config.type,
+        width: config.width,
+        height: config.height
+      },
+      scene: {
+        getScene: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+        getScenes: vi.fn(() => [])
+      },
+      destroy: vi.fn()
+    })),
+    Scene: class MockScene {
+      scene = {
+        pause: vi.fn(),
+        resume: vi.fn()
+      }
+    },
+    Events: {
+      EventEmitter: class MockEventEmitter {
+        private events: Map<string, Function[]> = new Map();
+        
+        on(event: string, callback: Function) {
+          if (!this.events.has(event)) {
+            this.events.set(event, []);
+          }
+          this.events.get(event)!.push(callback);
+        }
+        
+        emit(event: string, ...args: any[]) {
+          const callbacks = this.events.get(event) || [];
+          callbacks.forEach(callback => callback(...args));
+        }
+        
+        removeAllListeners() {
+          this.events.clear();
+        }
+      }
+    }
   }
-} as any;
+}));
 
 // Mock HTMLCanvasElement for Phaser
 Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {

@@ -16,10 +16,11 @@
     "start": "npm run dev"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^2.0.0",
+    "happy-dom": "^18.0.1",
     "typescript": "~5.8.3",
     "vite": "^7.0.4",
-    "vitest": "^2.0.0",
-    "@vitest/coverage-v8": "^2.0.0"
+    "vitest": "^2.0.0"
   },
   "dependencies": {
     "@kayvan/markdown-tree-parser": "^1.6.0",
