@@ -3,6 +3,7 @@ import { GameScene } from '../scenes/GameScene';
 import { MainMenuScene } from '../scenes/MainMenuScene';
 import { SceneManager } from './SceneManager';
 import { ServiceContainer } from './ServiceContainer';
+import { ErrorHandler } from './ErrorHandler';
 import type { GameConfig } from './types/CoreTypes';
 
 /**
@@ -12,8 +13,12 @@ export class GameEngine {
   public readonly game: Phaser.Game;
   public readonly sceneManager: SceneManager;
   public readonly serviceContainer: ServiceContainer;
+  public readonly errorHandler: ErrorHandler;
 
   constructor(config: GameConfig = { width: 1024, height: 768, debug: false }) {
+    // Initialize error handler first
+    this.errorHandler = ErrorHandler.getInstance();
+    
     // Initialize service container
     this.serviceContainer = new ServiceContainer();
 
@@ -38,7 +43,12 @@ export class GameEngine {
     };
 
     // Create Phaser game instance
-    this.game = new Phaser.Game(phaserConfig);
+    try {
+      this.game = new Phaser.Game(phaserConfig);
+    } catch (error) {
+      this.errorHandler.logError('Failed to create Phaser game instance', 'GameEngine', error as Error);
+      throw error;
+    }
 
     // Initialize scene manager
     this.sceneManager = new SceneManager(this.game);
@@ -55,6 +65,7 @@ export class GameEngine {
   private registerCoreServices(): void {
     this.serviceContainer.register('SceneManager', () => this.sceneManager);
     this.serviceContainer.register('GameEngine', () => this);
+    this.serviceContainer.register('ErrorHandler', () => this.errorHandler);
   }
 
   /**

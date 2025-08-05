@@ -48,6 +48,30 @@ vi.mock('phaser', () => ({
           this.events.clear();
         }
       }
+    },
+    GameObjects: {
+      Container: class MockContainer {
+        constructor(scene: any, x: number, y: number) {
+          this.scene = scene;
+          this.x = x;
+          this.y = y;
+        }
+        scene: any;
+        x: number;
+        y: number;
+        add(child: any) { return this; }
+        setDepth(depth: number) { return this; }
+      },
+      Text: class MockText {
+        constructor(scene: any, x: number, y: number, text: string, style: any) {}
+        setText(text: string) { return this; }
+        setColor(color: string) { return this; }
+        setStyle(style: any) { return this; }
+      },
+      Rectangle: class MockRectangle {
+        constructor(scene: any, x: number, y: number, width: number, height: number, color: number) {}
+        setOrigin(x: number, y: number) { return this; }
+      }
     }
   }
 }));
