@@ -13,6 +13,8 @@ import type {
 } from '../types/TowerTypes';
 import { getTowerConfig } from '../configs/TowerConfig';
 import type { GridService } from '../../grid/services/GridService';
+import type { Enemy } from '../../enemies/types/EnemyTypes';
+import type { TargetingResult, AttackResult } from '../../combat/types/CombatTypes';
 
 export class TowerService {
   private towerState: TowerState;
@@ -287,5 +289,337 @@ export class TowerService {
 
   public getPlacedTowerCount(): number {
     return this.towerState.placedTowers.size;
+  }
+
+  public findTargetsInRange(towerId: string, enemies: Enemy[]): GameResult<Enemy[]> {
+    try {
+      const tower = this.towerState.placedTowers.get(towerId);
+      if (!tower) {
+        const gameError: GameError = {
+          code: 'TOWER_NOT_FOUND',
+          message: `Tower with ID ${towerId} not found`,
+          details: { towerId },
+          timestamp: new Date().toISOString()
+        };
+        
+        return {
+          success: false,
+          error: gameError
+        };
+      }
+
+      const targetsInRange: Enemy[] = [];
+      const towerRange = tower.stats.range;
+
+      for (const enemy of enemies) {
+        const distance = this.calculateDistance(tower.position, enemy.position);
+        if (distance <= towerRange) {
+          targetsInRange.push(enemy);
+        }
+      }
+
+      return {
+        success: true,
+        data: targetsInRange
+      };
+    } catch (error) {
+      const gameError: GameError = {
+        code: 'TARGET_SEARCH_FAILED',
+        message: 'Failed to find targets in range',
+        details: { 
+          towerId,
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        },
+        timestamp: new Date().toISOString()
+      };
+      
+      return {
+        success: false,
+        error: gameError
+      };
+    }
+  }
+
+  public selectTarget(towerId: string, enemies: Enemy[]): GameResult<TargetingResult> {
+    try {
+      const tower = this.towerState.placedTowers.get(towerId);
+      if (!tower) {
+        const gameError: GameError = {
+          code: 'TOWER_NOT_FOUND',
+          message: `Tower with ID ${towerId} not found`,
+          details: { towerId },
+          timestamp: new Date().toISOString()
+        };
+        
+        return {
+          success: false,
+          error: gameError
+        };
+      }
+
+      const targetsResult = this.findTargetsInRange(towerId, enemies);
+      if (!targetsResult.success) {
+        return {
+          success: false,
+          error: targetsResult.error!
+        };
+      }
+
+      const targetsInRange = targetsResult.data!;
+      if (targetsInRange.length === 0) {
+        return {
+          success: true,
+          data: {
+            targetFound: false,
+            targetEnemy: null,
+            distance: 0
+          }
+        };
+      }
+
+      let nearestEnemy = targetsInRange[0]!;
+      let nearestDistance = this.calculateDistance(tower.position, nearestEnemy.position);
+
+      for (let i = 1; i < targetsInRange.length; i++) {
+        const enemy = targetsInRange[i]!;
+        const distance = this.calculateDistance(tower.position, enemy.position);
+        if (distance < nearestDistance) {
+          nearestEnemy = enemy;
+          nearestDistance = distance;
+        }
+      }
+
+      tower.targetEnemy = nearestEnemy.id;
+
+      return {
+        success: true,
+        data: {
+          targetFound: true,
+          targetEnemy: nearestEnemy,
+          distance: nearestDistance
+        }
+      };
+    } catch (error) {
+      const gameError: GameError = {
+        code: 'TARGET_SELECTION_FAILED',
+        message: 'Failed to select target',
+        details: { 
+          towerId,
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        },
+        timestamp: new Date().toISOString()
+      };
+      
+      return {
+        success: false,
+        error: gameError
+      };
+    }
+  }
+
+  public canAttack(towerId: string): GameResult<AttackResult> {
+    try {
+      const tower = this.towerState.placedTowers.get(towerId);
+      if (!tower) {
+        const gameError: GameError = {
+          code: 'TOWER_NOT_FOUND',
+          message: `Tower with ID ${towerId} not found`,
+          details: { towerId },
+          timestamp: new Date().toISOString()
+        };
+        
+        return {
+          success: false,
+          error: gameError
+        };
+      }
+
+      const currentTime = Date.now();
+      const timeSinceLastAttack = currentTime - tower.lastAttackTime;
+      const attackCooldown = 1000 / tower.stats.attackSpeed;
+
+      const canAttack = timeSinceLastAttack >= attackCooldown;
+      const cooldownRemaining = canAttack ? 0 : attackCooldown - timeSinceLastAttack;
+
+      return {
+        success: true,
+        data: {
+          canAttack,
+          cooldownRemaining,
+          projectileCreated: null
+        }
+      };
+    } catch (error) {
+      const gameError: GameError = {
+        code: 'ATTACK_CHECK_FAILED',
+        message: 'Failed to check attack cooldown',
+        details: { 
+          towerId,
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        },
+        timestamp: new Date().toISOString()
+      };
+      
+      return {
+        success: false,
+        error: gameError
+      };
+    }
+  }
+
+  public initiateAttack(towerId: string): GameResult<boolean> {
+    try {
+      const tower = this.towerState.placedTowers.get(towerId);
+      if (!tower) {
+        const gameError: GameError = {
+          code: 'TOWER_NOT_FOUND',
+          message: `Tower with ID ${towerId} not found`,
+          details: { towerId },
+          timestamp: new Date().toISOString()
+        };
+        
+        return {
+          success: false,
+          error: gameError
+        };
+      }
+
+      const attackCheck = this.canAttack(towerId);
+      if (!attackCheck.success || !attackCheck.data!.canAttack) {
+        return {
+          success: true,
+          data: false
+        };
+      }
+
+      tower.lastAttackTime = Date.now();
+
+      return {
+        success: true,
+        data: true
+      };
+    } catch (error) {
+      const gameError: GameError = {
+        code: 'ATTACK_INITIATION_FAILED',
+        message: 'Failed to initiate attack',
+        details: { 
+          towerId,
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        },
+        timestamp: new Date().toISOString()
+      };
+      
+      return {
+        success: false,
+        error: gameError
+      };
+    }
+  }
+
+  public updateTowerTargeting(towerId: string, enemies: Enemy[]): GameResult<boolean> {
+    try {
+      const tower = this.towerState.placedTowers.get(towerId);
+      if (!tower) {
+        const gameError: GameError = {
+          code: 'TOWER_NOT_FOUND',
+          message: `Tower with ID ${towerId} not found`,
+          details: { towerId },
+          timestamp: new Date().toISOString()
+        };
+        
+        return {
+          success: false,
+          error: gameError
+        };
+      }
+
+      if (tower.targetEnemy) {
+        const currentTarget = enemies.find(enemy => enemy.id === tower.targetEnemy);
+        if (currentTarget) {
+          const distance = this.calculateDistance(tower.position, currentTarget.position);
+          if (distance <= tower.stats.range) {
+            return {
+              success: true,
+              data: true
+            };
+          }
+        }
+      }
+
+      tower.targetEnemy = null;
+
+      const targetResult = this.selectTarget(towerId, enemies);
+      if (!targetResult.success) {
+        return {
+          success: false,
+          error: targetResult.error!
+        };
+      }
+
+      return {
+        success: true,
+        data: targetResult.data!.targetFound
+      };
+    } catch (error) {
+      const gameError: GameError = {
+        code: 'TARGETING_UPDATE_FAILED',
+        message: 'Failed to update tower targeting',
+        details: { 
+          towerId,
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        },
+        timestamp: new Date().toISOString()
+      };
+      
+      return {
+        success: false,
+        error: gameError
+      };
+    }
+  }
+
+  public getTower(towerId: string): GameResult<Tower> {
+    try {
+      const tower = this.towerState.placedTowers.get(towerId);
+      if (!tower) {
+        const gameError: GameError = {
+          code: 'TOWER_NOT_FOUND',
+          message: `Tower with ID ${towerId} not found`,
+          details: { towerId },
+          timestamp: new Date().toISOString()
+        };
+        
+        return {
+          success: false,
+          error: gameError
+        };
+      }
+
+      return {
+        success: true,
+        data: { ...tower }
+      };
+    } catch (error) {
+      const gameError: GameError = {
+        code: 'TOWER_LOOKUP_FAILED',
+        message: 'Failed to lookup tower',
+        details: { 
+          towerId,
+          error: error instanceof Error ? error.message : 'Unknown error' 
+        },
+        timestamp: new Date().toISOString()
+      };
+      
+      return {
+        success: false,
+        error: gameError
+      };
+    }
+  }
+
+  private calculateDistance(pos1: Position, pos2: Position): number {
+    const dx = pos1.x - pos2.x;
+    const dy = pos1.y - pos2.y;
+    return Math.sqrt(dx * dx + dy * dy);
   }
 }

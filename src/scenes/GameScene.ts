@@ -10,6 +10,9 @@ import { TowerType } from '../features/towers/types/TowerTypes';
 import { EnemyService } from '../features/enemies/services/EnemyService';
 import { EnemyRenderer } from '../features/enemies/services/EnemyRenderer';
 import { EnemyType } from '../features/enemies/types/EnemyTypes';
+import { CombatService } from '../features/combat/services/CombatService';
+import { CombatRenderer } from '../features/combat/services/CombatRenderer';
+import { ProjectileType } from '../features/combat/types/CombatTypes';
 
 /**
  * Main game scene - currently empty placeholder
@@ -24,6 +27,8 @@ export class GameScene extends Phaser.Scene {
   private towerRenderer?: TowerRenderer | undefined;
   private enemyService?: EnemyService | undefined;
   private enemyRenderer?: EnemyRenderer | undefined;
+  private combatService?: CombatService | undefined;
+  private combatRenderer?: CombatRenderer | undefined;
   private debugText?: Phaser.GameObjects.Text;
   private towerPlacementText?: Phaser.GameObjects.Text;
   private enemySpawnText?: Phaser.GameObjects.Text;
@@ -53,6 +58,9 @@ export class GameScene extends Phaser.Scene {
 
     // Initialize enemy system
     this.initializeEnemySystem();
+
+    // Initialize combat system
+    this.initializeCombatSystem();
 
     // Add title
     this.add.text(
@@ -333,6 +341,20 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private initializeCombatSystem(): void {
+    try {
+      // Create combat service
+      this.combatService = new CombatService();
+
+      // Create combat renderer
+      this.combatRenderer = new CombatRenderer(this);
+
+      console.log('Combat system initialized successfully');
+    } catch (error) {
+      this.errorHandler.logError('Failed to initialize combat system', 'Combat System', error instanceof Error ? error : undefined);
+    }
+  }
+
   private spawnEnemy(enemyType: EnemyType): void {
     if (!this.enemyService || !this.enemyRenderer || !this.gridService) {
       return;
@@ -395,13 +417,21 @@ export class GameScene extends Phaser.Scene {
     // Update all active enemies
     const enemiesToRemove: string[] = [];
     
-    this.activeEnemies.forEach((enemy, enemyId) => {
+    this.activeEnemies.forEach((_, enemyId) => {
       // Update enemy movement
       const moveResult = this.enemyService!.updateEnemyMovement(enemyId, delta);
       
       if (moveResult.success) {
-        // Update enemy position in renderer
-        this.enemyRenderer!.updateEnemyPosition(enemy, moveResult.data!);
+        // Get updated enemy data
+        const updatedEnemyResult = this.enemyService!.getEnemy(enemyId);
+        if (updatedEnemyResult.success && updatedEnemyResult.data) {
+          const updatedEnemy = updatedEnemyResult.data;
+          // Update stored enemy reference
+          this.activeEnemies.set(enemyId, updatedEnemy);
+          
+          // Update enemy position in renderer
+          this.enemyRenderer!.updateEnemyPosition(updatedEnemy, moveResult.data!);
+        }
         
         // Check if enemy reached base
         const reachedBaseResult = this.enemyService!.hasReachedBase(enemyId);
@@ -419,12 +449,160 @@ export class GameScene extends Phaser.Scene {
     enemiesToRemove.forEach(enemyId => {
       this.removeEnemy(enemyId);
     });
+
+    // Update combat system
+    this.updateCombat(delta);
+  }
+
+  private updateCombat(delta: number): void {
+    if (!this.towerService || !this.enemyService || !this.combatService || !this.combatRenderer) {
+      return;
+    }
+
+    // Get all towers and active enemies
+    const towers = this.towerService.getAllTowers();
+    const activeEnemies = this.enemyService.getAllActiveEnemies();
+
+    // Update tower targeting and create projectiles
+    towers.forEach(tower => {
+      // Update tower targeting
+      const targetingResult = this.towerService!.updateTowerTargeting(tower.id, activeEnemies);
+      
+      if (targetingResult.success && targetingResult.data) {
+        // Check if tower can attack
+        const attackResult = this.towerService!.canAttack(tower.id);
+        
+        if (attackResult.success && attackResult.data!.canAttack) {
+          // Get current tower data with target
+          const towerDataResult = this.towerService!.getTower(tower.id);
+          if (towerDataResult.success && towerDataResult.data!.targetEnemy) {
+            const targetEnemy = activeEnemies.find(e => e.id === towerDataResult.data!.targetEnemy);
+            
+            if (targetEnemy) {
+              // Determine projectile type based on tower type
+              const projectileType = this.getProjectileTypeForTower(tower.towerType);
+              
+              // Create projectile
+              const projectileResult = this.combatService!.createProjectile(
+                towerDataResult.data!,
+                targetEnemy,
+                projectileType
+              );
+              
+              if (projectileResult.success && projectileResult.data) {
+                // Mark tower as having attacked
+                this.towerService!.initiateAttack(tower.id);
+                
+                // Render projectile
+                const projectile = projectileResult.data.getProjectile();
+                this.combatRenderer!.renderProjectile(projectile);
+              }
+            }
+          }
+        }
+      }
+    });
+
+    // Update projectiles
+    const projectileUpdateResult = this.combatService.updateProjectiles(delta);
+    
+    if (projectileUpdateResult.success) {
+      const activeProjectiles = projectileUpdateResult.data!;
+      
+      // Update projectile positions and check collisions
+      activeProjectiles.forEach(projectileEntity => {
+        const projectile = projectileEntity.getProjectile();
+        const position = projectileEntity.getPosition();
+        
+        // Update visual position
+        this.combatRenderer!.updateProjectilePosition(projectile.id, position);
+        
+        // Check if projectile hit target
+        if (projectileEntity.hasHitTarget()) {
+          // Find target enemy
+          const targetEnemy = activeEnemies.find(e => e.id === projectile.targetEnemyId);
+          
+          if (targetEnemy) {
+            // Get tower for damage calculation
+            const towerResult = this.towerService!.getTower(projectile.towerId);
+            
+            if (towerResult.success && towerResult.data) {
+              // Calculate damage
+              const damageResult = this.combatService!.calculateDamage(towerResult.data, targetEnemy);
+              
+              if (damageResult.success && damageResult.data) {
+                // Apply damage
+                const damageApplyResult = this.combatService!.applyDamageToEnemy(targetEnemy, damageResult.data);
+                
+                if (damageApplyResult.success) {
+                  // Update enemy in service
+                  const enemyDamageResult = this.enemyService!.damageEnemy(targetEnemy.id, damageResult.data.actualDamage);
+                  
+                  if (enemyDamageResult.success) {
+                    // Show damage number
+                    this.combatRenderer!.showDamageNumber(targetEnemy.position, damageResult.data.actualDamage);
+                    
+                    // Update or create health bar
+                    const updatedEnemyResult = this.enemyService!.getEnemy(targetEnemy.id);
+                    if (updatedEnemyResult.success && updatedEnemyResult.data) {
+                      const updatedEnemy = updatedEnemyResult.data;
+                      this.combatRenderer!.updateHealthBar(
+                        updatedEnemy.id,
+                        updatedEnemy.position,
+                        updatedEnemy.currentHp,
+                        updatedEnemy.stats.maxHp
+                      );
+                      
+                      // Check if enemy was defeated
+                      if (damageResult.data.isKillingBlow) {
+                        // Show death effect
+                        this.combatRenderer!.showEnemyDeathEffect(updatedEnemy.position);
+                        
+                        // Process rewards
+                        const rewardResult = this.combatService!.processEnemyDefeat(updatedEnemy);
+                        if (rewardResult.success) {
+                          console.log(`Enemy defeated! Gold: ${rewardResult.data!.gold}, XP: ${rewardResult.data!.xp}`);
+                        }
+                        
+                        // Remove enemy
+                        this.removeEnemy(targetEnemy.id);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          
+          // Remove projectile visual
+          this.combatRenderer!.removeProjectile(projectile.id);
+        }
+      });
+    }
+  }
+
+  private getProjectileTypeForTower(towerType: TowerType): string {
+    switch (towerType) {
+      case TowerType.BASIC:
+        return ProjectileType.BASIC;
+      case TowerType.CANNON:
+        return ProjectileType.CANNON_BALL;
+      case TowerType.MAGIC:
+        return ProjectileType.MAGIC_BOLT;
+      case TowerType.ANTI_AIR:
+        return ProjectileType.ANTI_AIR_MISSILE;
+      default:
+        return ProjectileType.BASIC;
+    }
   }
 
   private removeEnemy(enemyId: string): void {
-    if (!this.enemyService || !this.enemyRenderer) {
+    if (!this.enemyService || !this.enemyRenderer || !this.combatRenderer) {
       return;
     }
+
+    // Remove health bar
+    this.combatRenderer.removeHealthBar(enemyId);
 
     // Remove from renderer
     this.enemyRenderer.removeEnemy(enemyId);
@@ -439,6 +617,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   shutdown(): void {
+    // Clean up combat renderer
+    if (this.combatRenderer) {
+      this.combatRenderer.destroy();
+      this.combatRenderer = undefined;
+    }
+
     // Clean up enemy renderer
     if (this.enemyRenderer) {
       this.enemyRenderer.destroy();
@@ -458,6 +642,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Clean up services
+    if (this.combatService) {
+      this.combatService.reset();
+      this.combatService = undefined;
+    }
     this.enemyService = undefined;
     this.towerService = undefined;
 
