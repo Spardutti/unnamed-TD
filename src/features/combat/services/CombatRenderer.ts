@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import type { GameError, GameResult } from '../../../shared/types/SharedTypes';
 import type { Position } from '../../grid/types/GridTypes';
-import type { Enemy } from '../../enemies/types/EnemyTypes';
-import type { Projectile, DamageResult } from '../types/CombatTypes';
+import type { Projectile } from '../types/CombatTypes';
 import { PROJECTILE_CONFIG } from '../configs/ProjectileConfig';
-import { GRID_CONFIG } from '../../grid/configs/GridConfig';
+import { COLORS, VISUAL_PROPS } from '../../../shared/configs/VisualConfig';
+import { ANIMATION_TIMINGS } from '../../../shared/configs/TimingConfig';
 
 export class CombatRenderer {
   private scene: Phaser.Scene;
-  private projectileSprites: Map<string, Phaser.GameObjects.Circle>;
+  private projectileSprites: Map<string, Phaser.GameObjects.Arc>;
   private damageTexts: Map<string, Phaser.GameObjects.Text>;
   private healthBars: Map<string, { background: Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle }>;
   private nextDamageTextId = 1;
@@ -29,15 +29,18 @@ export class CombatRenderer {
 
       const config = PROJECTILE_CONFIG[projectile.projectileType];
       
-      const projectileSprite = this.scene.add.circle(
+      const projectileSprite = this.scene.add.arc(
         projectile.position.x,
         projectile.position.y,
         config.visualProperties.size,
+        0,
+        360,
+        false,
         config.visualProperties.color
       );
 
       projectileSprite.setDepth(5);
-      projectileSprite.setStrokeStyle(1, 0x000000);
+      projectileSprite.setStrokeStyle(VISUAL_PROPS.STROKES.THIN, COLORS.BLACK);
 
       this.projectileSprites.set(projectile.id, projectileSprite);
 
@@ -165,7 +168,7 @@ export class CombatRenderer {
         targets: damageText,
         y: position.y - 60,
         alpha: 0,
-        duration: 1000,
+        duration: ANIMATION_TIMINGS.COMBAT.DAMAGE_NUMBER_DURATION,
         ease: 'Power2',
         onComplete: () => {
           damageText.destroy();
@@ -209,17 +212,17 @@ export class CombatRenderer {
         position.y + offsetY,
         barWidth,
         barHeight,
-        0x000000
+        COLORS.HEALTH.BACKGROUND
       );
       background.setDepth(6);
-      background.setStrokeStyle(1, 0x000000);
+      background.setStrokeStyle(VISUAL_PROPS.STROKES.THIN, COLORS.BLACK);
 
       const healthPercentage = currentHp / maxHp;
       const fillWidth = Math.max(0, barWidth * healthPercentage);
       
-      const fillColor = healthPercentage > 0.6 ? 0x00ff00 : 
-                       healthPercentage > 0.3 ? 0xffaa00 : 
-                       0xff0000;
+      const fillColor = healthPercentage > 0.6 ? COLORS.HEALTH.HIGH : 
+                       healthPercentage > 0.3 ? COLORS.HEALTH.MEDIUM : 
+                       COLORS.HEALTH.LOW;
 
       const fill = this.scene.add.rectangle(
         position.x - (barWidth - fillWidth) / 2,
@@ -272,9 +275,9 @@ export class CombatRenderer {
       const healthPercentage = Math.max(0, currentHp / maxHp);
       const fillWidth = Math.max(0, barWidth * healthPercentage);
       
-      const fillColor = healthPercentage > 0.6 ? 0x00ff00 : 
-                       healthPercentage > 0.3 ? 0xffaa00 : 
-                       0xff0000;
+      const fillColor = healthPercentage > 0.6 ? COLORS.HEALTH.HIGH : 
+                       healthPercentage > 0.3 ? COLORS.HEALTH.MEDIUM : 
+                       COLORS.HEALTH.LOW;
 
       healthBar.fill.setPosition(position.x - (barWidth - fillWidth) / 2, position.y + offsetY);
       healthBar.fill.setSize(fillWidth, 4);
@@ -337,16 +340,19 @@ export class CombatRenderer {
 
   public showEnemyDeathEffect(position: Position): GameResult<boolean> {
     try {
-      const particles: Phaser.GameObjects.Circle[] = [];
+      const particles: Phaser.GameObjects.Arc[] = [];
       const particleCount = 8;
       
       for (let i = 0; i < particleCount; i++) {
         const angle = (Math.PI * 2 * i) / particleCount;
-        const particle = this.scene.add.circle(
+        const particle = this.scene.add.arc(
           position.x,
           position.y,
           3,
-          0xff4444
+          0,
+          360,
+          false,
+          COLORS.COMBAT.DEATH_EFFECT
         );
         particle.setDepth(8);
         

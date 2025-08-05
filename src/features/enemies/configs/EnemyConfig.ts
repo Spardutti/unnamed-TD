@@ -1,4 +1,5 @@
 import { EnemyType, type EnemyConfiguration, type EnemyStats } from '../types/EnemyTypes';
+import { GAME_TIMINGS } from '../../../shared/configs/TimingConfig';
 
 export const ENEMY_CONFIG: EnemyConfiguration = {
   [EnemyType.GRUNT]: {
@@ -44,8 +45,8 @@ export const ENEMY_CONFIG: EnemyConfiguration = {
 };
 
 export const ENEMY_CONSTANTS = {
-  DEFAULT_SPAWN_DELAY: 1000,
-  MOVEMENT_INTERPOLATION_DURATION: 100,
-  DESPAWN_DELAY: 500,
+  DEFAULT_SPAWN_DELAY: GAME_TIMINGS.ENEMIES.DEFAULT_SPAWN_DELAY,
+  MOVEMENT_INTERPOLATION_DURATION: GAME_TIMINGS.ENEMIES.MOVEMENT_UPDATE_INTERVAL,
+  DESPAWN_DELAY: GAME_TIMINGS.ENEMIES.DESPAWN_DELAY,
   MAX_ENEMIES_ON_SCREEN: 50
 };

@@ -7,6 +7,7 @@ import type {
 import type { Position } from '../../grid/types/GridTypes';
 import { PROJECTILE_CONFIG, COMBAT_CONSTANTS } from '../configs/ProjectileConfig';
 import type { GameResult, GameError } from '../../../shared/types/SharedTypes';
+import { TIME_UTILS } from '../../../shared/configs/TimingConfig';
 
 export class ProjectileEntity {
   private projectile: Projectile;
@@ -67,7 +68,7 @@ export class ProjectileEntity {
         };
       }
 
-      const deltaSeconds = deltaTime / 1000;
+      const deltaSeconds = TIME_UTILS.msToSeconds(deltaTime);
       const currentTime = Date.now();
       const age = currentTime - this.projectile.createdAt;
       

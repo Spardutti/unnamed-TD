@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { GameError, GameResult } from '../../../shared/types/SharedTypes';
 import { GRID_CONFIG } from '../../grid/configs/GridConfig';
 import type { Enemy, EnemyType, Position } from '../types/EnemyTypes';
+import { COLORS, VISUAL_PROPS } from '../../../shared/configs/VisualConfig';
 
 export class EnemyRenderer {
   private scene: Phaser.Scene;
@@ -36,7 +37,7 @@ export class EnemyRenderer {
       );
 
       enemySprite.setDepth(4);
-      enemySprite.setStrokeStyle(1, 0x000000);
+      enemySprite.setStrokeStyle(VISUAL_PROPS.STROKES.THIN, COLORS.BLACK);
 
       this.enemySprites.set(enemy.id, enemySprite);
 
@@ -252,9 +253,9 @@ export class EnemyRenderer {
       sprite.setAlpha(alpha);
 
       if (healthPercentage < 0.3) {
-        sprite.setFillStyle(0xff6b6b);
+        sprite.setFillStyle(COLORS.ENEMIES.DAMAGED);
       } else if (healthPercentage < 0.6) {
-        sprite.setFillStyle(0xfeca57);
+        sprite.setFillStyle(COLORS.ENEMIES.CRITICAL);
       } else {
         sprite.setFillStyle(this.getEnemyColor(enemy.enemyType));
       }
@@ -346,7 +347,7 @@ export class EnemyRenderer {
       // Create red glow effect around enemy
       const highlight = this.scene.add.graphics();
       highlight.setPosition(sprite.x, sprite.y);
-      highlight.lineStyle(3, 0xff0000, 0.8); // Red outline
+      highlight.lineStyle(VISUAL_PROPS.HIGHLIGHTS.OUTLINE_WIDTH, COLORS.ENEMIES.HIGHLIGHT_OUTLINE, VISUAL_PROPS.ALPHA.HIGH);
       highlight.strokeCircle(0, 0, sprite.displayWidth / 2 + 5);
       highlight.setDepth(3.5); // Between enemies and UI
 
@@ -408,35 +409,33 @@ export class EnemyRenderer {
   private getEnemyColor(enemyType: EnemyType): number {
     switch (enemyType) {
       case 'grunt':
-        return 0x8b4513;
+        return COLORS.ENEMIES.GRUNT;
       case 'tank':
-        return 0x2c3e50;
+        return COLORS.ENEMIES.TANK;
       case 'runner':
-        return 0xe74c3c;
+        return COLORS.ENEMIES.RUNNER;
       case 'flyer':
-        return 0x3498db;
+        return COLORS.ENEMIES.FLYER;
       case 'swarm':
-        return 0x27ae60;
+        return COLORS.ENEMIES.SWARM;
       default:
-        return 0x95a5a6;
+        return COLORS.ENEMIES.DEFAULT;
     }
   }
 
   private getEnemySize(enemyType: EnemyType): number {
-    const baseSize = GRID_CONFIG.TILE_SIZE - 6;
-    
     switch (enemyType) {
       case 'tank':
-        return Math.floor(baseSize * 1.2);
+        return VISUAL_PROPS.SIZES.ENEMY.TANK;
       case 'runner':
-        return Math.floor(baseSize * 0.8);
+        return VISUAL_PROPS.SIZES.ENEMY.RUNNER;
       case 'flyer':
-        return Math.floor(baseSize * 0.9);
+        return VISUAL_PROPS.SIZES.ENEMY.FLYER;
       case 'swarm':
-        return Math.floor(baseSize * 0.6);
+        return VISUAL_PROPS.SIZES.ENEMY.SWARM;
       case 'grunt':
       default:
-        return baseSize;
+        return VISUAL_PROPS.SIZES.ENEMY.GRUNT;
     }
   }
 }

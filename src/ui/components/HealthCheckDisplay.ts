@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { TIME_UTILS } from '../../shared/configs/TimingConfig';
+import { COLORS, VISUAL_PROPS } from '../../shared/configs/VisualConfig';
 
 /**
  * Health check display component that shows system status
@@ -16,7 +18,7 @@ export class HealthCheckDisplay extends Phaser.GameObjects.Container {
     this.startTime = Date.now();
 
     // Create background
-    this.background = scene.add.rectangle(0, 0, 200, 80, 0x000000, 0.7);
+    this.background = scene.add.rectangle(0, 0, VISUAL_PROPS.SIZES.UI.HEALTH_CHECK_WIDTH, VISUAL_PROPS.SIZES.UI.HEALTH_CHECK_HEIGHT, COLORS.UI.BACKGROUND_OVERLAY, VISUAL_PROPS.ALPHA.HIGH);
     this.background.setOrigin(0, 0);
     this.add(this.background);
 
@@ -63,7 +65,7 @@ export class HealthCheckDisplay extends Phaser.GameObjects.Container {
         }
 
         // Update uptime
-        const uptime = Math.floor((Date.now() - this.startTime) / 1000);
+        const uptime = Math.floor(TIME_UTILS.msToSeconds(Date.now() - this.startTime));
         uptimeText.setText(`Uptime: ${uptime}s`);
       }
     });

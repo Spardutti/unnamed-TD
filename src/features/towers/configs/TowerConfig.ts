@@ -4,6 +4,8 @@
 
 import type { TowerConfig, TowerStats } from '../types/TowerTypes';
 import { TowerType } from '../types/TowerTypes';
+import { GRID_CONFIG } from '../../../shared/configs/MasterGameConfig';
+import { COLORS, VISUAL_PROPS } from '../../../shared/configs/VisualConfig';
 
 export const TOWER_CONFIGS: Record<TowerType, TowerConfig> = {
   [TowerType.BASIC]: {
@@ -53,11 +55,11 @@ export const TOWER_CONFIGS: Record<TowerType, TowerConfig> = {
 };
 
 export const TOWER_CONSTANTS = {
-  GRID_TILE_SIZE: 32, // pixels
+  GRID_TILE_SIZE: GRID_CONFIG.TILE_SIZE, // Use centralized tile size
   DEFAULT_LEVEL: 1,
-  RANGE_INDICATOR_COLOR: 0x00ff00, // green
-  INVALID_PLACEMENT_COLOR: 0xff0000, // red
-  RANGE_INDICATOR_ALPHA: 0.3
+  RANGE_INDICATOR_COLOR: COLORS.TOWERS.RANGE_INDICATOR,
+  INVALID_PLACEMENT_COLOR: COLORS.TOWERS.INVALID_PLACEMENT,
+  RANGE_INDICATOR_ALPHA: VISUAL_PROPS.ALPHA.SUBTLE
 } as const;
 
 export function getTowerConfig(towerType: TowerType): TowerConfig {

@@ -5,6 +5,7 @@ import type { Position } from '../../grid/types/GridTypes';
 import type { GameResult } from '../../../shared/types/SharedTypes';
 import { TOWER_CONSTANTS, getTowerConfig } from '../configs/TowerConfig';
 import { GRID_CONFIG } from '../../grid/configs/GridConfig';
+import { COLORS, VISUAL_PROPS } from '../../../shared/configs/VisualConfig';
 
 export class TowerRenderer {
   private scene: Phaser.Scene;
@@ -101,7 +102,7 @@ export class TowerRenderer {
       );
 
       towerSprite.setDepth(3);
-      towerSprite.setStrokeStyle(2, 0x000000); // Black border
+      towerSprite.setStrokeStyle(VISUAL_PROPS.STROKES.MEDIUM, COLORS.BLACK);
 
       // Make tower sprite interactive for hover effects
       towerSprite.setInteractive();
@@ -389,7 +390,7 @@ export class TowerRenderer {
         ease: 'Power2',
         yoyo: true,
         onStart: () => {
-          sprite.setFillStyle(0xffff00); // Yellow flash
+          sprite.setFillStyle(COLORS.TOWERS.FIRING_FLASH);
         },
         onComplete: () => {
           sprite.setFillStyle(originalColor); // Restore original color
@@ -643,15 +644,15 @@ export class TowerRenderer {
   private getTowerColor(towerType: TowerType): number {
     switch (towerType) {
       case 'basic':
-        return 0x4a90e2; // Blue
+        return COLORS.TOWERS.BASIC;
       case 'cannon':
-        return 0x8b4513; // Brown
+        return COLORS.TOWERS.CANNON;
       case 'magic':
-        return 0x9b59b6; // Purple
+        return COLORS.TOWERS.MAGIC;
       case 'anti_air':
-        return 0x2ecc71; // Green
+        return COLORS.TOWERS.ANTI_AIR;
       default:
-        return 0x95a5a6; // Gray
+        return COLORS.TOWERS.DEFAULT;
     }
   }
 }

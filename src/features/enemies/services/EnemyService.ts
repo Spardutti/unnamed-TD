@@ -1,6 +1,7 @@
 import type { Enemy, EnemyType, Position, EnemyState } from '../types/EnemyTypes';
 import { ENEMY_CONFIG } from '../configs/EnemyConfig';
 import type { GameResult, GameError } from '../../../shared/types/SharedTypes';
+import { TIME_UTILS } from '../../../shared/configs/TimingConfig';
 
 export class EnemyService {
   private enemies: Map<string, Enemy> = new Map();
@@ -96,7 +97,7 @@ export class EnemyService {
       };
     }
 
-    const moveDistance = (enemy.stats.speed * deltaTime) / 1000;
+    const moveDistance = TIME_UTILS.calculateMovement(enemy.stats.speed, deltaTime);
     const dx = enemyState.targetWaypoint.x - enemy.position.x;
     const dy = enemyState.targetWaypoint.y - enemy.position.y;
     const distanceToTarget = Math.sqrt(dx * dx + dy * dy);

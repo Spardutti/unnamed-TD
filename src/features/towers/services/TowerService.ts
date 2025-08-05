@@ -5,7 +5,8 @@
 import type { GameResult, GameError } from '../../../shared/types/SharedTypes';
 import type { Position } from '../../grid/types/GridTypes';
 import { TileType } from '../../grid/types/GridTypes';
-import { GRID_CONFIG } from '../../grid/configs/GridConfig';
+import { calculatePixelDistanceBetweenGridPositions } from '../../../shared/utils/CoordinateUtils';
+import { TIME_UTILS } from '../../../shared/configs/TimingConfig';
 import type { 
   Tower, 
   TowerType, 
@@ -437,7 +438,7 @@ export class TowerService {
 
       const currentTime = Date.now();
       const timeSinceLastAttack = currentTime - tower.lastAttackTime;
-      const attackCooldown = 1000 / tower.stats.attackSpeed;
+      const attackCooldown = TIME_UTILS.attackSpeedToCooldown(tower.stats.attackSpeed);
 
       const canAttack = timeSinceLastAttack >= attackCooldown;
       const cooldownRemaining = canAttack ? 0 : attackCooldown - timeSinceLastAttack;
@@ -619,10 +620,6 @@ export class TowerService {
   }
 
   private calculateDistance(pos1: Position, pos2: Position): number {
-    const dx = pos1.x - pos2.x;
-    const dy = pos1.y - pos2.y;
-    const gridDistance = Math.sqrt(dx * dx + dy * dy);
-    // Convert grid distance to pixel distance
-    return gridDistance * GRID_CONFIG.TILE_SIZE;
+    return calculatePixelDistanceBetweenGridPositions(pos1, pos2);
   }
 }

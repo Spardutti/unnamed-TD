@@ -3,7 +3,6 @@
  */
 
 import type { Position } from '../../grid/types/GridTypes';
-import type { Tower } from '../../towers/types/TowerTypes';
 import type { Enemy } from '../../enemies/types/EnemyTypes';
 
 export enum ProjectileType {

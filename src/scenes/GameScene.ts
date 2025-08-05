@@ -14,6 +14,9 @@ import { CombatService } from '../features/combat/services/CombatService';
 import { CombatRenderer } from '../features/combat/services/CombatRenderer';
 import { ProjectileType } from '../features/combat/types/CombatTypes';
 import { DebugLogger } from '../shared/utils/DebugLogger';
+import { calculatePixelDistanceBetweenGridPositions, getEnemyPixelPosition } from '../shared/utils/CoordinateUtils';
+import { ANIMATION_TIMINGS } from '../shared/configs/TimingConfig';
+import { DEBUG_CONFIG } from '../shared/configs/MasterGameConfig';
 
 /**
  * Main game scene - currently empty placeholder
@@ -313,8 +316,8 @@ export class GameScene extends Phaser.Scene {
         this.towerPlacementText.setText(`Cannot place tower: ${createResult.error?.message || 'Unknown error'}`);
         this.towerPlacementText.setStyle({ color: '#ff0000' });
         
-        // Reset message after 2 seconds
-        this.time.delayedCall(2000, () => {
+        // Reset message after configured delay
+        this.time.delayedCall(ANIMATION_TIMINGS.UI.MESSAGE_RESET_DELAY, () => {
           if (this.towerPlacementText) {
             this.towerPlacementText.setText('Press B for Basic, C for Cannon, M for Magic, A for Anti-Air, ESC to cancel');
             this.towerPlacementText.setStyle({ color: '#cccccc' });
@@ -391,8 +394,8 @@ export class GameScene extends Phaser.Scene {
             this.enemySpawnText.setText(`${enemyType} enemy spawned! Active enemies: ${this.activeEnemies.size}`);
             this.enemySpawnText.setStyle({ color: '#00ff00' });
             
-            // Reset message after 2 seconds
-            this.time.delayedCall(2000, () => {
+            // Reset message after configured delay
+            this.time.delayedCall(ANIMATION_TIMINGS.UI.MESSAGE_RESET_DELAY, () => {
               if (this.enemySpawnText) {
                 this.enemySpawnText.setText('Press 1-5 to spawn enemies: 1=Grunt, 2=Tank, 3=Runner, 4=Flyer, 5=Swarm');
                 this.enemySpawnText.setStyle({ color: '#cccccc' });
@@ -479,10 +482,10 @@ export class GameScene extends Phaser.Scene {
           
           // Highlight enemies in range
           const enemiesInRange = activeEnemies.filter(enemy => {
-            const dx = enemy.position.x - towerData.position.x;
-            const dy = enemy.position.y - towerData.position.y;
-            const gridDistance = Math.sqrt(dx * dx + dy * dy);
-            const pixelDistance = gridDistance * 32; // GRID_CONFIG.TILE_SIZE
+            const pixelDistance = calculatePixelDistanceBetweenGridPositions(
+              towerData.position, 
+              enemy.position
+            );
             return pixelDistance <= towerData.stats.range;
           });
           
@@ -501,7 +504,7 @@ export class GameScene extends Phaser.Scene {
             this.debugLogger.logOnce(
               `tower-${tower.id}-targeting`,
               `Tower ${tower.id} has ${enemiesInRange.length} enemies in range`,
-              2000
+              DEBUG_CONFIG.RATE_LIMIT_INTERVALS.TARGETING
             );
           }
         }
@@ -516,7 +519,7 @@ export class GameScene extends Phaser.Scene {
             this.debugLogger.logOnce(
               `tower-${tower.id}-cooldown`,
               `Tower ${tower.id} on cooldown: ${Math.round(cooldownRemaining)}ms remaining`,
-              1000
+              DEBUG_CONFIG.RATE_LIMIT_INTERVALS.COOLDOWN
             );
           }
         }
@@ -532,7 +535,7 @@ export class GameScene extends Phaser.Scene {
               this.debugLogger.logOnce(
                 `tower-${tower.id}-attack`,
                 `Tower ${tower.id} attacking enemy ${targetEnemy.id}`,
-                1000
+                DEBUG_CONFIG.RATE_LIMIT_INTERVALS.ATTACK
               );
 
               // Determine projectile type based on tower type
@@ -560,7 +563,7 @@ export class GameScene extends Phaser.Scene {
                 this.debugLogger.logOnce(
                   `projectile-created`,
                   `Projectile created: ${projectile.id} from tower ${tower.id} to enemy ${targetEnemy.id}`,
-                  500
+                  DEBUG_CONFIG.RATE_LIMIT_INTERVALS.PROJECTILE
                 );
               } else {
                 this.debugLogger.forceLog(
@@ -593,11 +596,7 @@ export class GameScene extends Phaser.Scene {
         const targetEnemy = activeEnemies.find(e => e.id === projectile.targetEnemyId);
         if (targetEnemy) {
           // Enemy position is already in grid coordinates, convert to pixel coordinates
-          // Note: CombatService already converts coordinates, so we need to be consistent
-          const enemyPixelPos = {
-            x: targetEnemy.position.x * 32 + 16, // GRID_CONFIG.TILE_SIZE = 32
-            y: targetEnemy.position.y * 32 + 16
-          };
+          const enemyPixelPos = getEnemyPixelPosition(targetEnemy.position);
           
           // Check collision with current enemy position
           const collisionResult = projectileEntity.checkCollisionWithTarget(enemyPixelPos);

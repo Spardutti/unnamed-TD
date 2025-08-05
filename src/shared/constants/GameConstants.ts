@@ -1,20 +1,12 @@
 /**
- * Global game constants
+ * Global game constants - DEPRECATED
+ * Please use the configurations from src/shared/configs/MasterGameConfig.ts instead
+ * This file is kept for backward compatibility and will be removed in future versions
  */
 
-export const GAME_CONFIG = {
-  WIDTH: 1024,
-  HEIGHT: 768,
-  FPS_TARGET: 60
-} as const;
-
-export const GRID_CONFIG = {
-  TILE_SIZE: 32,
-  GRID_WIDTH: 20,
-  GRID_HEIGHT: 15
-} as const;
-
-export const DEBUG_CONFIG = {
-  SHOW_DEBUG_INFO: true,
-  LOG_LEVEL: 'info'
-} as const;
+// Re-export from master configuration
+export { 
+  GAME_CONFIG, 
+  GRID_CONFIG, 
+  DEBUG_CONFIG 
+} from '../configs/MasterGameConfig';
