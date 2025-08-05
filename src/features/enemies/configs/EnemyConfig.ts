@@ -3,7 +3,7 @@ import { EnemyType, type EnemyConfiguration, type EnemyStats } from '../types/En
 export const ENEMY_CONFIG: EnemyConfiguration = {
   [EnemyType.GRUNT]: {
     maxHp: 20,
-    speed: 50,
+    speed: 4,
     armor: 0,
     goldReward: 10,
     xpReward: 5,
@@ -11,7 +11,7 @@ export const ENEMY_CONFIG: EnemyConfiguration = {
   } satisfies EnemyStats,
   [EnemyType.TANK]: {
     maxHp: 50,
-    speed: 30,
+    speed: 2,
     armor: 2,
     goldReward: 25,
     xpReward: 15,
@@ -19,7 +19,7 @@ export const ENEMY_CONFIG: EnemyConfiguration = {
   } satisfies EnemyStats,
   [EnemyType.RUNNER]: {
     maxHp: 15,
-    speed: 80,
+    speed: 8,
     armor: 0,
     goldReward: 15,
     xpReward: 8,
@@ -27,7 +27,7 @@ export const ENEMY_CONFIG: EnemyConfiguration = {
   } satisfies EnemyStats,
   [EnemyType.FLYER]: {
     maxHp: 25,
-    speed: 60,
+    speed: 6,
     armor: 1,
     goldReward: 20,
     xpReward: 12,
@@ -35,7 +35,7 @@ export const ENEMY_CONFIG: EnemyConfiguration = {
   } satisfies EnemyStats,
   [EnemyType.SWARM]: {
     maxHp: 8,
-    speed: 45,
+    speed: 5,
     armor: 0,
     goldReward: 5,
     xpReward: 3,
