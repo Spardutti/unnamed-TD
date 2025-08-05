@@ -1,16 +1,15 @@
-import type { 
-  DamageResult, 
-  DamageType, 
-  CombatEvent, 
-  CombatEventType,
-  CombatState,
-  Projectile
-} from '../types/CombatTypes';
-import type { Tower } from '../../towers/types/TowerTypes';
+import type { GameError, GameResult } from '../../../shared/types/SharedTypes';
 import type { Enemy } from '../../enemies/types/EnemyTypes';
-import type { GameResult, GameError } from '../../../shared/types/SharedTypes';
+import { GRID_CONFIG } from '../../grid/configs/GridConfig';
+import type { Tower } from '../../towers/types/TowerTypes';
 import { COMBAT_CONSTANTS } from '../configs/ProjectileConfig';
 import { ProjectileEntity } from '../entities/ProjectileEntity';
+import type {
+  CombatEvent,
+  CombatState,
+  DamageResult,
+} from '../types/CombatTypes';
+import { CombatEventType } from '../types/CombatTypes';
 
 export class CombatService {
   private combatState: CombatState;
@@ -208,11 +207,15 @@ export class CombatService {
     try {
       const projectileId = `projectile_${this.nextProjectileId++}`;
       
+      // Convert grid positions to pixel positions for projectile movement
+      const towerPixelPos = this.gridToPixelPosition(tower.position);
+      const enemyPixelPos = this.gridToPixelPosition(targetEnemy.position);
+
       const projectileEntity = new ProjectileEntity(
         projectileId,
         projectileType as any,
-        tower.position,
-        targetEnemy.position,
+        towerPixelPos,
+        enemyPixelPos,
         targetEnemy.id,
         tower.id,
         tower.stats.damage
@@ -220,6 +223,7 @@ export class CombatService {
 
       this.projectileEntities.set(projectileId, projectileEntity);
       this.combatState.activeProjectiles.set(projectileId, projectileEntity.getProjectile());
+      
 
       const projectileEvent: CombatEvent = {
         type: CombatEventType.PROJECTILE_FIRED,
@@ -261,7 +265,7 @@ export class CombatService {
     try {
       const activeProjectiles: ProjectileEntity[] = [];
       const projectilesToRemove: string[] = [];
-
+      
       this.projectileEntities.forEach((projectile, projectileId) => {
         const updateResult = projectile.update(deltaTime);
         
@@ -328,5 +332,12 @@ export class CombatService {
     };
     this.projectileEntities.clear();
     this.nextProjectileId = 1;
+  }
+
+  private gridToPixelPosition(gridPos: { x: number; y: number }): { x: number; y: number } {
+    return {
+      x: gridPos.x * GRID_CONFIG.TILE_SIZE + GRID_CONFIG.TILE_SIZE / 2,
+      y: gridPos.y * GRID_CONFIG.TILE_SIZE + GRID_CONFIG.TILE_SIZE / 2
+    };
   }
 }

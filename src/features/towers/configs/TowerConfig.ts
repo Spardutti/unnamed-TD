@@ -2,8 +2,8 @@
  * Tower configuration and statistics
  */
 
-import { TowerType } from '../types/TowerTypes';
 import type { TowerConfig, TowerStats } from '../types/TowerTypes';
+import { TowerType } from '../types/TowerTypes';
 
 export const TOWER_CONFIGS: Record<TowerType, TowerConfig> = {
   [TowerType.BASIC]: {

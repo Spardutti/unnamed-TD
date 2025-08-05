@@ -7,11 +7,13 @@ export class EnemyRenderer {
   private scene: Phaser.Scene;
   private enemySprites: Map<string, Phaser.GameObjects.Rectangle>;
   private enemyTweens: Map<string, Phaser.Tweens.Tween>;
+  private enemyHighlights: Map<string, Phaser.GameObjects.Graphics>;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.enemySprites = new Map();
     this.enemyTweens = new Map();
+    this.enemyHighlights = new Map();
   }
 
   public renderEnemy(enemy: Enemy): GameResult<boolean> {
@@ -83,6 +85,9 @@ export class EnemyRenderer {
       const centerY = worldPos.y + GRID_CONFIG.TILE_SIZE / 2;
 
       sprite.setPosition(centerX, centerY);
+      
+      // Update highlight position if present
+      this.updateHighlightPosition(enemy.id);
 
       return {
         success: true,
@@ -292,6 +297,9 @@ export class EnemyRenderer {
         this.enemyTweens.delete(enemyId);
       }
 
+      // Clean up highlight
+      this.removeEnemyHighlight(enemyId);
+
       return {
         success: true,
         data: true
@@ -322,12 +330,72 @@ export class EnemyRenderer {
     return this.enemySprites.has(enemyId);
   }
 
+  public highlightEnemyInRange(enemyId: string): GameResult<boolean> {
+    const sprite = this.enemySprites.get(enemyId);
+    if (!sprite) {
+      return { success: false, error: { code: 'ENEMY_SPRITE_NOT_FOUND', message: `Enemy sprite for ID ${enemyId} not found`, details: { enemyId }, timestamp: new Date().toISOString() } };
+    }
+
+    try {
+      // Remove existing highlight if present
+      const existingHighlight = this.enemyHighlights.get(enemyId);
+      if (existingHighlight) {
+        existingHighlight.destroy();
+      }
+
+      // Create red glow effect around enemy
+      const highlight = this.scene.add.graphics();
+      highlight.setPosition(sprite.x, sprite.y);
+      highlight.lineStyle(3, 0xff0000, 0.8); // Red outline
+      highlight.strokeCircle(0, 0, sprite.displayWidth / 2 + 5);
+      highlight.setDepth(3.5); // Between enemies and UI
+
+      this.enemyHighlights.set(enemyId, highlight);
+
+      return { success: true, data: true };
+    } catch (error) {
+      return { success: false, error: { code: 'ENEMY_HIGHLIGHT_FAILED', message: `Failed to highlight enemy ${enemyId}`, details: { enemyId, error: error instanceof Error ? error.message : 'Unknown error' }, timestamp: new Date().toISOString() } };
+    }
+  }
+
+  public removeEnemyHighlight(enemyId: string): GameResult<boolean> {
+    try {
+      const highlight = this.enemyHighlights.get(enemyId);
+      if (highlight) {
+        highlight.destroy();
+        this.enemyHighlights.delete(enemyId);
+      }
+      return { success: true, data: true };
+    } catch (error) {
+      return { success: false, error: { code: 'ENEMY_HIGHLIGHT_REMOVAL_FAILED', message: `Failed to remove highlight for enemy ${enemyId}`, details: { enemyId, error: error instanceof Error ? error.message : 'Unknown error' }, timestamp: new Date().toISOString() } };
+    }
+  }
+
+  public updateHighlightPosition(enemyId: string): GameResult<boolean> {
+    const sprite = this.enemySprites.get(enemyId);
+    const highlight = this.enemyHighlights.get(enemyId);
+    
+    if (sprite && highlight) {
+      try {
+        highlight.setPosition(sprite.x, sprite.y);
+        return { success: true, data: true };
+      } catch (error) {
+        return { success: false, error: { code: 'HIGHLIGHT_POSITION_UPDATE_FAILED', message: `Failed to update highlight position for enemy ${enemyId}`, details: { enemyId, error: error instanceof Error ? error.message : 'Unknown error' }, timestamp: new Date().toISOString() } };
+      }
+    }
+    
+    return { success: true, data: true };
+  }
+
   public destroy(): void {
     this.enemySprites.forEach(sprite => sprite.destroy());
     this.enemySprites.clear();
     
     this.enemyTweens.forEach(tween => tween.destroy());
     this.enemyTweens.clear();
+    
+    this.enemyHighlights.forEach(highlight => highlight.destroy());
+    this.enemyHighlights.clear();
   }
 
   private gridToWorldPosition(gridPos: Position): { x: number; y: number } {

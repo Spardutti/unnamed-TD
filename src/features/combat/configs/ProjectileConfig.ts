@@ -1,4 +1,4 @@
-import { ProjectileType, DamageType } from '../types/CombatTypes';
+import { DamageType, ProjectileType } from '../types/CombatTypes';
 
 export interface ProjectileConfiguration {
   speed: number;

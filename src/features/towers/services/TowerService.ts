@@ -5,6 +5,7 @@
 import type { GameResult, GameError } from '../../../shared/types/SharedTypes';
 import type { Position } from '../../grid/types/GridTypes';
 import { TileType } from '../../grid/types/GridTypes';
+import { GRID_CONFIG } from '../../grid/configs/GridConfig';
 import type { 
   Tower, 
   TowerType, 
@@ -620,6 +621,8 @@ export class TowerService {
   private calculateDistance(pos1: Position, pos2: Position): number {
     const dx = pos1.x - pos2.x;
     const dy = pos1.y - pos2.y;
-    return Math.sqrt(dx * dx + dy * dy);
+    const gridDistance = Math.sqrt(dx * dx + dy * dy);
+    // Convert grid distance to pixel distance
+    return gridDistance * GRID_CONFIG.TILE_SIZE;
   }
 }

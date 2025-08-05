@@ -17,11 +17,13 @@ export class TowerRenderer {
   private onTowerPlacedCallback?: ((position: Position, towerType: TowerType) => void) | undefined;
   private hoveredTowerRangeGraphics?: Phaser.GameObjects.Graphics;
   private currentHoveredTower: string | null = null;
+  private towerFireTweens: Map<string, Phaser.Tweens.Tween>;
 
   constructor(scene: Phaser.Scene, gridService: GridService) {
     this.scene = scene;
     this.gridService = gridService;
     this.towerSprites = new Map();
+    this.towerFireTweens = new Map();
     this.currentState = {
       isPlacementMode: false,
       selectedTowerType: null,
@@ -354,6 +356,70 @@ export class TowerRenderer {
     }
   }
 
+  public flashTowerFiring(towerId: string): GameResult<boolean> {
+    const sprite = this.towerSprites.get(towerId);
+    if (!sprite) {
+      return {
+        success: false,
+        error: {
+          code: 'TOWER_SPRITE_NOT_FOUND',
+          message: `Tower sprite for ID ${towerId} not found`,
+          details: { towerId },
+          timestamp: new Date().toISOString()
+        }
+      };
+    }
+
+    try {
+      // Stop any existing fire animation
+      const existingTween = this.towerFireTweens.get(towerId);
+      if (existingTween) {
+        existingTween.destroy();
+      }
+
+      // Create flash effect with scale and color change
+      const originalScale = sprite.scaleX;
+      const originalColor = sprite.fillColor;
+      
+      const flashTween = this.scene.tweens.add({
+        targets: sprite,
+        scaleX: originalScale * 1.2,
+        scaleY: originalScale * 1.2,
+        duration: 100,
+        ease: 'Power2',
+        yoyo: true,
+        onStart: () => {
+          sprite.setFillStyle(0xffff00); // Yellow flash
+        },
+        onComplete: () => {
+          sprite.setFillStyle(originalColor); // Restore original color
+          sprite.setScale(originalScale); // Ensure scale is restored
+          this.towerFireTweens.delete(towerId);
+        }
+      });
+
+      this.towerFireTweens.set(towerId, flashTween);
+
+      return {
+        success: true,
+        data: true
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'TOWER_FIRE_FLASH_FAILED',
+          message: `Failed to flash tower ${towerId} for firing`,
+          details: { 
+            towerId,
+            error: error instanceof Error ? error.message : 'Unknown error' 
+          },
+          timestamp: new Date().toISOString()
+        }
+      };
+    }
+  }
+
   public clearRangeIndicators(): GameResult<boolean> {
     if (!this.rangeGraphics) {
       return {
@@ -440,6 +506,10 @@ export class TowerRenderer {
     // Destroy all tower sprites
     this.towerSprites.forEach(sprite => sprite.destroy());
     this.towerSprites.clear();
+
+    // Destroy fire tweens
+    this.towerFireTweens.forEach(tween => tween.destroy());
+    this.towerFireTweens.clear();
 
     // Destroy graphics objects
     this.towerGraphics?.destroy();

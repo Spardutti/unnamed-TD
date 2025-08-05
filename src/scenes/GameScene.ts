@@ -13,6 +13,7 @@ import { EnemyType } from '../features/enemies/types/EnemyTypes';
 import { CombatService } from '../features/combat/services/CombatService';
 import { CombatRenderer } from '../features/combat/services/CombatRenderer';
 import { ProjectileType } from '../features/combat/types/CombatTypes';
+import { DebugLogger } from '../shared/utils/DebugLogger';
 
 /**
  * Main game scene - currently empty placeholder
@@ -33,10 +34,12 @@ export class GameScene extends Phaser.Scene {
   private towerPlacementText?: Phaser.GameObjects.Text;
   private enemySpawnText?: Phaser.GameObjects.Text;
   private activeEnemies: Map<string, any> = new Map();
+  private debugLogger: DebugLogger;
 
   constructor() {
     super({ key: SceneKeys.GAME });
     this.errorHandler = ErrorHandler.getInstance();
+    this.debugLogger = DebugLogger.getInstance();
   }
 
   create(): void {
@@ -469,8 +472,54 @@ export class GameScene extends Phaser.Scene {
       const targetingResult = this.towerService!.updateTowerTargeting(tower.id, activeEnemies);
       
       if (targetingResult.success && targetingResult.data) {
+        // Get current tower data
+        const towerDataResult = this.towerService!.getTower(tower.id);
+        if (towerDataResult.success && towerDataResult.data) {
+          const towerData = towerDataResult.data;
+          
+          // Highlight enemies in range
+          const enemiesInRange = activeEnemies.filter(enemy => {
+            const dx = enemy.position.x - towerData.position.x;
+            const dy = enemy.position.y - towerData.position.y;
+            const gridDistance = Math.sqrt(dx * dx + dy * dy);
+            const pixelDistance = gridDistance * 32; // GRID_CONFIG.TILE_SIZE
+            return pixelDistance <= towerData.stats.range;
+          });
+          
+          // Update enemy highlighting
+          activeEnemies.forEach(enemy => {
+            const isInRange = enemiesInRange.some(e => e.id === enemy.id);
+            if (isInRange) {
+              this.enemyRenderer!.highlightEnemyInRange(enemy.id);
+            } else {
+              this.enemyRenderer!.removeEnemyHighlight(enemy.id);
+            }
+          });
+
+          // Log enemies in range (rate limited)
+          if (enemiesInRange.length > 0) {
+            this.debugLogger.logOnce(
+              `tower-${tower.id}-targeting`,
+              `Tower ${tower.id} has ${enemiesInRange.length} enemies in range`,
+              2000
+            );
+          }
+        }
+
         // Check if tower can attack
         const attackResult = this.towerService!.canAttack(tower.id);
+        
+        // Debug cooldown info
+        if (attackResult.success) {
+          const { canAttack, cooldownRemaining } = attackResult.data!;
+          if (!canAttack && cooldownRemaining > 0) {
+            this.debugLogger.logOnce(
+              `tower-${tower.id}-cooldown`,
+              `Tower ${tower.id} on cooldown: ${Math.round(cooldownRemaining)}ms remaining`,
+              1000
+            );
+          }
+        }
         
         if (attackResult.success && attackResult.data!.canAttack) {
           // Get current tower data with target
@@ -479,6 +528,13 @@ export class GameScene extends Phaser.Scene {
             const targetEnemy = activeEnemies.find(e => e.id === towerDataResult.data!.targetEnemy);
             
             if (targetEnemy) {
+              // Log attack attempt
+              this.debugLogger.logOnce(
+                `tower-${tower.id}-attack`,
+                `Tower ${tower.id} attacking enemy ${targetEnemy.id}`,
+                1000
+              );
+
               // Determine projectile type based on tower type
               const projectileType = this.getProjectileTypeForTower(tower.towerType);
               
@@ -493,9 +549,24 @@ export class GameScene extends Phaser.Scene {
                 // Mark tower as having attacked
                 this.towerService!.initiateAttack(tower.id);
                 
+                // Visual feedback: Flash tower when firing
+                this.towerRenderer!.flashTowerFiring(tower.id);
+                
                 // Render projectile
                 const projectile = projectileResult.data.getProjectile();
                 this.combatRenderer!.renderProjectile(projectile);
+
+                // Log successful projectile creation
+                this.debugLogger.logOnce(
+                  `projectile-created`,
+                  `Projectile created: ${projectile.id} from tower ${tower.id} to enemy ${targetEnemy.id}`,
+                  500
+                );
+              } else {
+                this.debugLogger.forceLog(
+                  `projectile-failed`,
+                  `Failed to create projectile from tower ${tower.id}: ${projectileResult.error?.message || 'Unknown error'}`
+                );
               }
             }
           }
@@ -509,6 +580,7 @@ export class GameScene extends Phaser.Scene {
     if (projectileUpdateResult.success) {
       const activeProjectiles = projectileUpdateResult.data!;
       
+      
       // Update projectile positions and check collisions
       activeProjectiles.forEach(projectileEntity => {
         const projectile = projectileEntity.getProjectile();
@@ -517,8 +589,25 @@ export class GameScene extends Phaser.Scene {
         // Update visual position
         this.combatRenderer!.updateProjectilePosition(projectile.id, position);
         
+        // Find target enemy and check collision
+        const targetEnemy = activeEnemies.find(e => e.id === projectile.targetEnemyId);
+        if (targetEnemy) {
+          // Convert enemy grid position to pixel position for collision detection
+          const enemyPixelPos = {
+            x: targetEnemy.position.x * 32 + 16, // GRID_CONFIG.TILE_SIZE = 32
+            y: targetEnemy.position.y * 32 + 16
+          };
+          
+          // Check collision with current enemy position
+          const collisionResult = projectileEntity.checkCollisionWithTarget(enemyPixelPos);
+          if (collisionResult.success && collisionResult.data) {
+            console.log(`💥 HIT! Projectile ${projectile.id} hit enemy ${targetEnemy.id}`);
+          }
+        }
+
         // Check if projectile hit target
         if (projectileEntity.hasHitTarget()) {
+
           // Find target enemy
           const targetEnemy = activeEnemies.find(e => e.id === projectile.targetEnemyId);
           
@@ -539,6 +628,8 @@ export class GameScene extends Phaser.Scene {
                   const enemyDamageResult = this.enemyService!.damageEnemy(targetEnemy.id, damageResult.data.actualDamage);
                   
                   if (enemyDamageResult.success) {
+                    console.log(`💀 DAMAGE! ${damageResult.data.actualDamage} damage to enemy ${targetEnemy.id}`);
+
                     // Show damage number
                     this.combatRenderer!.showDamageNumber(targetEnemy.position, damageResult.data.actualDamage);
                     

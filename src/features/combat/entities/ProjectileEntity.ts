@@ -28,6 +28,7 @@ export class ProjectileEntity {
     
     const dx = targetPosition.x - startPosition.x;
     const dy = targetPosition.y - startPosition.y;
+    
     const distance = Math.sqrt(dx * dx + dy * dy);
     
     const velocity: Position = distance > 0 ? {
@@ -68,8 +69,9 @@ export class ProjectileEntity {
 
       const deltaSeconds = deltaTime / 1000;
       const currentTime = Date.now();
+      const age = currentTime - this.projectile.createdAt;
       
-      if (currentTime - this.projectile.createdAt > this.projectile.lifetime) {
+      if (age > this.projectile.lifetime) {
         this.state.isActive = false;
         return {
           success: true,
@@ -91,11 +93,11 @@ export class ProjectileEntity {
       const targetDy = this.projectile.targetPosition.y - this.startPosition.y;
       const targetDistance = Math.sqrt(targetDx * targetDx + targetDy * targetDy);
 
-      if (totalDistanceTraveled >= targetDistance * 0.95) {
-        this.projectile.position.x = this.projectile.targetPosition.x;
-        this.projectile.position.y = this.projectile.targetPosition.y;
-        this.state.hasHitTarget = true;
-        this.state.isActive = false;
+      // Don't auto-hit based on distance to original target position
+      // Let the collision detection system handle hits with moving enemies
+      // Only deactivate if projectile travels too far (missed shot)
+      if (totalDistanceTraveled >= targetDistance * 1.5) {
+        this.state.isActive = false; // Projectile missed and went too far
       }
 
       return {
