@@ -15,6 +15,8 @@ export class TowerRenderer {
   private towerSprites: Map<string, Phaser.GameObjects.Rectangle>;
   private currentState: TowerState;
   private onTowerPlacedCallback?: ((position: Position, towerType: TowerType) => void) | undefined;
+  private hoveredTowerRangeGraphics?: Phaser.GameObjects.Graphics;
+  private currentHoveredTower: string | null = null;
 
   constructor(scene: Phaser.Scene, gridService: GridService) {
     this.scene = scene;
@@ -34,10 +36,12 @@ export class TowerRenderer {
       this.towerGraphics = this.scene.add.graphics();
       this.rangeGraphics = this.scene.add.graphics();
       this.hoverRangeGraphics = this.scene.add.graphics();
+      this.hoveredTowerRangeGraphics = this.scene.add.graphics();
 
       // Set rendering order (ranges behind towers)
       this.rangeGraphics.setDepth(1);
       this.hoverRangeGraphics.setDepth(2);
+      this.hoveredTowerRangeGraphics.setDepth(2.5);
       this.towerGraphics.setDepth(3);
 
       // Set up mouse interaction
@@ -96,6 +100,18 @@ export class TowerRenderer {
 
       towerSprite.setDepth(3);
       towerSprite.setStrokeStyle(2, 0x000000); // Black border
+
+      // Make tower sprite interactive for hover effects
+      towerSprite.setInteractive();
+      
+      // Add hover event listeners
+      towerSprite.on('pointerover', () => {
+        this.showTowerRangeOnHover(tower);
+      });
+      
+      towerSprite.on('pointerout', () => {
+        this.clearTowerRangeHover();
+      });
 
       // Store sprite reference
       this.towerSprites.set(tower.id, towerSprite);
@@ -254,6 +270,90 @@ export class TowerRenderer {
     }
   }
 
+  public showTowerRangeOnHover(tower: Tower): GameResult<boolean> {
+    if (!this.hoveredTowerRangeGraphics) {
+      return {
+        success: false,
+        error: {
+          code: 'RENDERER_NOT_INITIALIZED',
+          message: 'TowerRenderer not initialized',
+          details: {},
+          timestamp: new Date().toISOString()
+        }
+      };
+    }
+
+    try {
+      // Clear previous hover range if showing different tower
+      if (this.currentHoveredTower !== tower.id) {
+        this.hoveredTowerRangeGraphics.clear();
+        this.currentHoveredTower = tower.id;
+      }
+
+      // Calculate world position from grid position
+      const worldPos = this.gridToWorldPosition(tower.position);
+      const centerX = worldPos.x + GRID_CONFIG.TILE_SIZE / 2;
+      const centerY = worldPos.y + GRID_CONFIG.TILE_SIZE / 2;
+
+      // Draw range circle with stroke for hover effect
+      this.hoveredTowerRangeGraphics.lineStyle(2, TOWER_CONSTANTS.RANGE_INDICATOR_COLOR, 0.8);
+      this.hoveredTowerRangeGraphics.fillStyle(TOWER_CONSTANTS.RANGE_INDICATOR_COLOR, 0.15);
+      this.hoveredTowerRangeGraphics.fillCircle(centerX, centerY, tower.stats.range);
+      this.hoveredTowerRangeGraphics.strokeCircle(centerX, centerY, tower.stats.range);
+
+      return {
+        success: true,
+        data: true
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'TOWER_HOVER_RANGE_FAILED',
+          message: 'Failed to show tower hover range',
+          details: { 
+            towerId: tower.id,
+            error: error instanceof Error ? error.message : 'Unknown error' 
+          },
+          timestamp: new Date().toISOString()
+        }
+      };
+    }
+  }
+
+  public clearTowerRangeHover(): GameResult<boolean> {
+    if (!this.hoveredTowerRangeGraphics) {
+      return {
+        success: false,
+        error: {
+          code: 'RENDERER_NOT_INITIALIZED',
+          message: 'TowerRenderer not initialized',
+          details: {},
+          timestamp: new Date().toISOString()
+        }
+      };
+    }
+
+    try {
+      this.hoveredTowerRangeGraphics.clear();
+      this.currentHoveredTower = null;
+      return {
+        success: true,
+        data: true
+      };
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'CLEAR_TOWER_HOVER_RANGE_FAILED',
+          message: 'Failed to clear tower hover range',
+          details: { error: error instanceof Error ? error.message : 'Unknown error' },
+          timestamp: new Date().toISOString()
+        }
+      };
+    }
+  }
+
   public clearRangeIndicators(): GameResult<boolean> {
     if (!this.rangeGraphics) {
       return {
@@ -345,6 +445,7 @@ export class TowerRenderer {
     this.towerGraphics?.destroy();
     this.rangeGraphics?.destroy();
     this.hoverRangeGraphics?.destroy();
+    this.hoveredTowerRangeGraphics?.destroy();
   }
 
   public enablePlacementMode(towerType: TowerType, onTowerPlaced: (position: Position, towerType: TowerType) => void): GameResult<boolean> {
