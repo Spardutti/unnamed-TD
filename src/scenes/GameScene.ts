@@ -7,6 +7,9 @@ import { GridRenderer } from '../features/grid/services/GridRenderer';
 import { TowerService } from '../features/towers/services/TowerService';
 import { TowerRenderer } from '../features/towers/services/TowerRenderer';
 import { TowerType } from '../features/towers/types/TowerTypes';
+import { EnemyService } from '../features/enemies/services/EnemyService';
+import { EnemyRenderer } from '../features/enemies/services/EnemyRenderer';
+import { EnemyType } from '../features/enemies/types/EnemyTypes';
 
 /**
  * Main game scene - currently empty placeholder
@@ -19,8 +22,12 @@ export class GameScene extends Phaser.Scene {
   private gridRenderer?: GridRenderer | undefined;
   private towerService?: TowerService | undefined;
   private towerRenderer?: TowerRenderer | undefined;
+  private enemyService?: EnemyService | undefined;
+  private enemyRenderer?: EnemyRenderer | undefined;
   private debugText?: Phaser.GameObjects.Text;
   private towerPlacementText?: Phaser.GameObjects.Text;
+  private enemySpawnText?: Phaser.GameObjects.Text;
+  private activeEnemies: Map<string, any> = new Map();
 
   constructor() {
     super({ key: SceneKeys.GAME });
@@ -43,6 +50,9 @@ export class GameScene extends Phaser.Scene {
 
     // Initialize tower system
     this.initializeTowerSystem();
+
+    // Initialize enemy system
+    this.initializeEnemySystem();
 
     // Add title
     this.add.text(
@@ -80,10 +90,22 @@ export class GameScene extends Phaser.Scene {
       }
     );
 
+    // Add enemy spawn status text
+    this.enemySpawnText = this.add.text(
+      50,
+      600,
+      'Press 1-5 to spawn enemies: 1=Grunt, 2=Tank, 3=Runner, 4=Flyer, 5=Swarm',
+      {
+        fontSize: '16px',
+        color: '#cccccc',
+        fontFamily: 'Arial'
+      }
+    );
+
     // Add back to menu button
     const backButton = this.add.text(
       50,
-      600,
+      625,
       'Back to Menu',
       {
         fontSize: '18px',
@@ -106,7 +128,7 @@ export class GameScene extends Phaser.Scene {
     // Set up mouse position tracking for debug display
     this.setupMouseTracking();
 
-    // Set up keyboard controls for tower placement
+    // Set up keyboard controls for tower placement and enemy spawning
     this.setupKeyboardControls();
   }
 
@@ -203,6 +225,21 @@ export class GameScene extends Phaser.Scene {
         case 'Escape':
           this.cancelTowerPlacement();
           break;
+        case 'Digit1':
+          this.spawnEnemy(EnemyType.GRUNT);
+          break;
+        case 'Digit2':
+          this.spawnEnemy(EnemyType.TANK);
+          break;
+        case 'Digit3':
+          this.spawnEnemy(EnemyType.RUNNER);
+          break;
+        case 'Digit4':
+          this.spawnEnemy(EnemyType.FLYER);
+          break;
+        case 'Digit5':
+          this.spawnEnemy(EnemyType.SWARM);
+          break;
       }
     });
   }
@@ -276,7 +313,138 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private initializeEnemySystem(): void {
+    if (!this.gridService) {
+      this.errorHandler.logError('Grid service not available for enemy system', 'Enemy System');
+      return;
+    }
+
+    try {
+      // Create enemy service
+      this.enemyService = new EnemyService();
+      this.enemyService.setPathWaypoints(this.gridService.getPathWaypoints());
+
+      // Create enemy renderer
+      this.enemyRenderer = new EnemyRenderer(this);
+
+      console.log('Enemy system initialized successfully');
+    } catch (error) {
+      this.errorHandler.logError('Failed to initialize enemy system', 'Enemy System', error instanceof Error ? error : undefined);
+    }
+  }
+
+  private spawnEnemy(enemyType: EnemyType): void {
+    if (!this.enemyService || !this.enemyRenderer || !this.gridService) {
+      return;
+    }
+
+    try {
+      // Get spawn position (first waypoint)
+      const pathWaypoints = this.gridService.getPathWaypoints();
+      if (pathWaypoints.length === 0) {
+        this.errorHandler.logError('No path waypoints available for enemy spawning', 'Enemy Spawning');
+        return;
+      }
+
+      const spawnPosition = pathWaypoints[0]!;
+      
+      // Create enemy
+      const createResult = this.enemyService.createEnemy(enemyType, spawnPosition);
+      
+      if (createResult.success && createResult.data) {
+        const enemy = createResult.data;
+        
+        // Render enemy
+        const renderResult = this.enemyRenderer.renderEnemy(enemy);
+        
+        if (renderResult.success) {
+          // Store active enemy for update loop
+          this.activeEnemies.set(enemy.id, enemy);
+          
+          // Update spawn text
+          if (this.enemySpawnText) {
+            this.enemySpawnText.setText(`${enemyType} enemy spawned! Active enemies: ${this.activeEnemies.size}`);
+            this.enemySpawnText.setStyle({ color: '#00ff00' });
+            
+            // Reset message after 2 seconds
+            this.time.delayedCall(2000, () => {
+              if (this.enemySpawnText) {
+                this.enemySpawnText.setText('Press 1-5 to spawn enemies: 1=Grunt, 2=Tank, 3=Runner, 4=Flyer, 5=Swarm');
+                this.enemySpawnText.setStyle({ color: '#cccccc' });
+              }
+            });
+          }
+          
+          console.log(`Enemy ${enemyType} spawned at (${spawnPosition.x}, ${spawnPosition.y})`);
+        } else {
+          this.errorHandler.logError(renderResult.error!.message, 'Enemy Rendering');
+        }
+      } else {
+        this.errorHandler.logError(createResult.error?.message || 'Unknown error', 'Enemy Creation');
+      }
+    } catch (error) {
+      this.errorHandler.logError('Failed to spawn enemy', 'Enemy Spawning', error instanceof Error ? error : undefined);
+    }
+  }
+
+  override update(_time: number, delta: number): void {
+    if (!this.enemyService || !this.enemyRenderer) {
+      return;
+    }
+
+    // Update all active enemies
+    const enemiesToRemove: string[] = [];
+    
+    this.activeEnemies.forEach((enemy, enemyId) => {
+      // Update enemy movement
+      const moveResult = this.enemyService!.updateEnemyMovement(enemyId, delta);
+      
+      if (moveResult.success) {
+        // Update enemy position in renderer
+        this.enemyRenderer!.updateEnemyPosition(enemy, moveResult.data!);
+        
+        // Check if enemy reached base
+        const reachedBaseResult = this.enemyService!.hasReachedBase(enemyId);
+        if (reachedBaseResult.success && reachedBaseResult.data) {
+          enemiesToRemove.push(enemyId);
+          console.log(`Enemy ${enemyId} reached the base!`);
+        }
+      } else {
+        this.errorHandler.logError(moveResult.error!.message, 'Enemy Movement');
+        enemiesToRemove.push(enemyId);
+      }
+    });
+
+    // Remove enemies that reached base or had errors
+    enemiesToRemove.forEach(enemyId => {
+      this.removeEnemy(enemyId);
+    });
+  }
+
+  private removeEnemy(enemyId: string): void {
+    if (!this.enemyService || !this.enemyRenderer) {
+      return;
+    }
+
+    // Remove from renderer
+    this.enemyRenderer.removeEnemy(enemyId);
+    
+    // Remove from service
+    this.enemyService.removeEnemy(enemyId);
+    
+    // Remove from active enemies
+    this.activeEnemies.delete(enemyId);
+    
+    console.log(`Enemy ${enemyId} removed`);
+  }
+
   shutdown(): void {
+    // Clean up enemy renderer
+    if (this.enemyRenderer) {
+      this.enemyRenderer.destroy();
+      this.enemyRenderer = undefined;
+    }
+
     // Clean up tower renderer
     if (this.towerRenderer) {
       this.towerRenderer.destroy();
@@ -290,7 +458,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Clean up services
+    this.enemyService = undefined;
     this.towerService = undefined;
+
+    // Clear active enemies
+    this.activeEnemies.clear();
 
     // Unsubscribe from error events
     if (this.errorUnsubscribe) {
