@@ -16,7 +16,11 @@ describe('GameScene', () => {
             on: vi.fn().mockReturnThis()
           }),
           setStyle: vi.fn().mockReturnThis()
-        })
+        }),
+        rectangle: vi.fn().mockReturnValue({
+          setOrigin: vi.fn().mockReturnThis()
+        }),
+        existing: vi.fn()
       },
       cameras: {
         main: {
@@ -27,6 +31,14 @@ describe('GameScene', () => {
       scene: {
         key: SceneKeys.GAME,
         start: vi.fn()
+      },
+      time: {
+        addEvent: vi.fn()
+      },
+      game: {
+        loop: {
+          actualFps: 60
+        }
       }
     };
 
@@ -65,16 +77,25 @@ describe('GameScene', () => {
     );
   });
 
-  it('should create debug display on scene creation', () => {
+  it('should create health check display on scene creation', () => {
     scene.create();
     
+    // Should create background rectangle for health check
+    expect(mockScene.add.rectangle).toHaveBeenCalledWith(
+      0, 0, 200, 80, 0x000000, 0.7
+    );
+    
+    // Should create status text
     expect(mockScene.add.text).toHaveBeenCalledWith(
-      10, 10, 'Game Running - Game Scene',
+      10, 10, '🟢 Game Running',
       expect.objectContaining({
-        fontSize: '16px',
+        fontSize: '14px',
         color: '#00ff00'
       })
     );
+    
+    // Should add existing health check
+    expect(mockScene.add.existing).toHaveBeenCalled();
   });
 
   it('should create back to menu button', () => {
