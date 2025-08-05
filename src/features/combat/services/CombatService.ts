@@ -261,13 +261,22 @@ export class CombatService {
     }
   }
 
-  public updateProjectiles(deltaTime: number): GameResult<ProjectileEntity[]> {
+  public updateProjectiles(deltaTime: number, activeEnemies: Enemy[] = []): GameResult<ProjectileEntity[]> {
     try {
       const activeProjectiles: ProjectileEntity[] = [];
       const projectilesToRemove: string[] = [];
       
       this.projectileEntities.forEach((projectile, projectileId) => {
-        const updateResult = projectile.update(deltaTime);
+        // Find the target enemy to get its current position
+        const targetEnemy = activeEnemies.find(enemy => enemy.id === projectile.getTargetEnemyId());
+        let currentTargetPosition = undefined;
+        
+        if (targetEnemy) {
+          // Convert enemy grid position to pixel position for tracking
+          currentTargetPosition = this.gridToPixelPosition(targetEnemy.position);
+        }
+        
+        const updateResult = projectile.update(deltaTime, currentTargetPosition);
         
         if (!updateResult.success) {
           projectilesToRemove.push(projectileId);

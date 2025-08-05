@@ -58,7 +58,7 @@ export class ProjectileEntity {
     };
   }
 
-  public update(deltaTime: number): GameResult<boolean> {
+  public update(deltaTime: number, currentTargetPosition?: Position): GameResult<boolean> {
     try {
       if (!this.state.isActive) {
         return {
@@ -79,6 +79,11 @@ export class ProjectileEntity {
         };
       }
 
+      // If we have a current target position, update our targeting (homing behavior)
+      if (currentTargetPosition) {
+        this.updateTargeting(currentTargetPosition);
+      }
+
       const moveDistance = this.projectile.speed * deltaSeconds;
       this.projectile.position.x += this.projectile.velocity.x * deltaSeconds;
       this.projectile.position.y += this.projectile.velocity.y * deltaSeconds;
@@ -89,15 +94,10 @@ export class ProjectileEntity {
       const dy = this.projectile.position.y - this.startPosition.y;
       const totalDistanceTraveled = Math.sqrt(dx * dx + dy * dy);
 
-      const targetDx = this.projectile.targetPosition.x - this.startPosition.x;
-      const targetDy = this.projectile.targetPosition.y - this.startPosition.y;
-      const targetDistance = Math.sqrt(targetDx * targetDx + targetDy * targetDy);
-
-      // Don't auto-hit based on distance to original target position
-      // Let the collision detection system handle hits with moving enemies
-      // Only deactivate if projectile travels too far (missed shot)
-      if (totalDistanceTraveled >= targetDistance * 1.5) {
-        this.state.isActive = false; // Projectile missed and went too far
+      // Use a more generous maximum travel distance for tracking projectiles
+      const maxTravelDistance = 800; // pixels
+      if (totalDistanceTraveled >= maxTravelDistance) {
+        this.state.isActive = false; // Projectile traveled too far
       }
 
       return {
@@ -202,5 +202,22 @@ export class ProjectileEntity {
 
   public deactivate(): void {
     this.state.isActive = false;
+  }
+
+  private updateTargeting(newTargetPosition: Position): void {
+    // Update the target position
+    this.projectile.targetPosition = { ...newTargetPosition };
+    
+    // Recalculate velocity to aim at the new position
+    const dx = newTargetPosition.x - this.projectile.position.x;
+    const dy = newTargetPosition.y - this.projectile.position.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    
+    if (distance > 0) {
+      this.projectile.velocity = {
+        x: (dx / distance) * this.projectile.speed,
+        y: (dy / distance) * this.projectile.speed
+      };
+    }
   }
 }

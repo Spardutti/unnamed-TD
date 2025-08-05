@@ -574,8 +574,8 @@ export class GameScene extends Phaser.Scene {
       }
     });
 
-    // Update projectiles
-    const projectileUpdateResult = this.combatService.updateProjectiles(delta);
+    // Update projectiles with current enemy positions for tracking
+    const projectileUpdateResult = this.combatService.updateProjectiles(delta, activeEnemies);
     
     if (projectileUpdateResult.success) {
       const activeProjectiles = projectileUpdateResult.data!;
@@ -592,7 +592,8 @@ export class GameScene extends Phaser.Scene {
         // Find target enemy and check collision
         const targetEnemy = activeEnemies.find(e => e.id === projectile.targetEnemyId);
         if (targetEnemy) {
-          // Convert enemy grid position to pixel position for collision detection
+          // Enemy position is already in grid coordinates, convert to pixel coordinates
+          // Note: CombatService already converts coordinates, so we need to be consistent
           const enemyPixelPos = {
             x: targetEnemy.position.x * 32 + 16, // GRID_CONFIG.TILE_SIZE = 32
             y: targetEnemy.position.y * 32 + 16
@@ -602,6 +603,7 @@ export class GameScene extends Phaser.Scene {
           const collisionResult = projectileEntity.checkCollisionWithTarget(enemyPixelPos);
           if (collisionResult.success && collisionResult.data) {
             console.log(`💥 HIT! Projectile ${projectile.id} hit enemy ${targetEnemy.id}`);
+            // Mark projectile as having hit target so it gets processed in the next section
           }
         }
 
